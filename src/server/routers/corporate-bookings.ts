@@ -10,16 +10,9 @@ import {
   users,
 } from "@/db/schema";
 import { router, protectedProcedure, staffProcedure } from "../trpc";
-
-/**
- * Corporate members may cancel free of charge up to this many hours before
- * the class starts. Cancelling later still frees the spot but forfeits the credit.
- */
-export const CORPORATE_FREE_CANCELLATION_HOURS = 24;
-
-function hoursUntil(iso: string, now = new Date()): number {
-  return (new Date(iso).getTime() - now.getTime()) / 36e5;
-}
+import { hoursUntil } from "@/domain/time";
+import { isOwnerOrStaff } from "@/domain/authorization";
+import { CORPORATE_FREE_CANCELLATION_HOURS } from "@/domain/policy";
 
 async function getCompanyForMember(
   db: typeof import("@/db").db,
@@ -178,9 +171,7 @@ export const corporateBookingsRouter = router({
         throw new TRPCError({ code: "NOT_FOUND", message: "Booking not found." });
       }
 
-      const isOwner = row.booking.userId === ctx.user.id;
-      const isStaff = ctx.user.role === "admin" || ctx.user.role === "trainer";
-      if (!isOwner && !isStaff) {
+      if (!isOwnerOrStaff(ctx.user, row.booking.userId)) {
         throw new TRPCError({
           code: "FORBIDDEN",
           message: "You cannot cancel this booking.",
