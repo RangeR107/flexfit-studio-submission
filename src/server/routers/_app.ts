@@ -6,7 +6,9 @@ import { plansRouter } from "./plans";
 import { classesRouter } from "./classes";
 import { bookingsRouter } from "./bookings";
 import { paymentsRouter } from "./payments";
-import { adminRouter } from "./admin";
+import { dashboardProcedures } from "./admin/dashboard";
+import { revenueProcedures } from "./admin/revenue";
+import { attendanceProcedures } from "./admin/attendance";
 import { notificationsRouter } from "./notifications";
 import { trainersRouter } from "./trainers";
 import { corporateBookingsRouter } from "./corporate-bookings";
@@ -26,7 +28,10 @@ export const appRouter = router({
   reschedules: reschedulesRouter,
   corporateBookings: corporateBookingsRouter,
   payments: paymentsRouter,
-  admin: adminRouter,
+  // admin/dashboard.ts, admin/revenue.ts and admin/attendance.ts, one per
+  // consuming page (/admin, /admin/reports, /admin/attendance) — merged into
+  // one namespace the same way members/staff-directory are above.
+  admin: router({ ...dashboardProcedures, ...revenueProcedures, ...attendanceProcedures }),
   adminCompanies: adminCompaniesRouter,
   notifications: notificationsRouter,
   trainers: trainersRouter,
