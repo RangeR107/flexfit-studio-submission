@@ -4,7 +4,8 @@ import { memberProcedures } from "./members";
 import { staffDirectoryProcedures } from "./staff-directory";
 import { plansRouter } from "./plans";
 import { classesRouter } from "./classes";
-import { bookingsRouter } from "./bookings";
+import { memberBookingProcedures } from "./bookings";
+import { frontDeskProcedures } from "./front-desk";
 import { paymentsRouter } from "./payments";
 import { dashboardProcedures } from "./admin/dashboard";
 import { revenueProcedures } from "./admin/revenue";
@@ -24,13 +25,13 @@ export const appRouter = router({
   members: router({ ...memberProcedures, ...staffDirectoryProcedures }),
   plans: plansRouter,
   classes: classesRouter,
-  bookings: bookingsRouter,
+  // bookings.ts (member self-service) and front-desk.ts (staff check-in
+  // tools) are two files merged into one namespace — same pattern as
+  // members/staff-directory above. See documents/ARCHITECTURE.md.
+  bookings: router({ ...memberBookingProcedures, ...frontDeskProcedures }),
   reschedules: reschedulesRouter,
   corporateBookings: corporateBookingsRouter,
   payments: paymentsRouter,
-  // admin/dashboard.ts, admin/revenue.ts and admin/attendance.ts, one per
-  // consuming page (/admin, /admin/reports, /admin/attendance) — merged into
-  // one namespace the same way members/staff-directory are above.
   admin: router({ ...dashboardProcedures, ...revenueProcedures, ...attendanceProcedures }),
   adminCompanies: adminCompaniesRouter,
   notifications: notificationsRouter,
