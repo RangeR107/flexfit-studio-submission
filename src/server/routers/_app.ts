@@ -12,7 +12,8 @@ import { revenueProcedures } from "./admin/revenue";
 import { attendanceProcedures } from "./admin/attendance";
 import { notificationsRouter } from "./notifications";
 import { trainersRouter } from "./trainers";
-import { corporateBookingsRouter } from "./corporate-bookings";
+import { memberCorporateBookingProcedures } from "./corporate-bookings";
+import { corporateFrontDeskProcedures } from "./corporate-front-desk";
 import { adminCompaniesRouter } from "./admin-companies";
 import { reschedulesRouter } from "./reschedules";
 
@@ -30,8 +31,15 @@ export const appRouter = router({
   // members/staff-directory above. See documents/ARCHITECTURE.md.
   bookings: router({ ...memberBookingProcedures, ...frontDeskProcedures }),
   reschedules: reschedulesRouter,
-  corporateBookings: corporateBookingsRouter,
+  // corporate-bookings.ts (member) + corporate-front-desk.ts (staff) — same
+  // audience split as bookings/front-desk, kept as a SEPARATE engine rather
+  // than merged with it. Four verified behavioural divergences; see the file
+  // comment in corporate-bookings.ts and documents/ARCHITECTURE.md (§6).
+  corporateBookings: router({ ...memberCorporateBookingProcedures, ...corporateFrontDeskProcedures }),
   payments: paymentsRouter,
+  // admin/dashboard.ts, admin/revenue.ts and admin/attendance.ts, one per
+  // consuming page (/admin, /admin/reports, /admin/attendance) — merged into
+  // one namespace the same way members/staff-directory are above.
   admin: router({ ...dashboardProcedures, ...revenueProcedures, ...attendanceProcedures }),
   adminCompanies: adminCompaniesRouter,
   notifications: notificationsRouter,

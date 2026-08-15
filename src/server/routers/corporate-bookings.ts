@@ -1,19 +1,30 @@
 import { z } from "zod";
 import { TRPCError } from "@trpc/server";
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
-import {
-  corporateBookings,
-  classes,
-  companies,
-  companyMembers,
-  checkins,
-  users,
-} from "@/db/schema";
-import { router, protectedProcedure, staffProcedure } from "../trpc";
+import { and, asc, eq, inArray, sql } from "drizzle-orm";
+import { corporateBookings, classes, companies, companyMembers } from "@/db/schema";
+import { protectedProcedure } from "../trpc/procedures";
 import { hoursUntil } from "@/domain/time";
 import { isOwnerOrStaff } from "@/domain/authorization";
 import { CORPORATE_FREE_CANCELLATION_HOURS } from "@/domain/policy";
 
+/**
+ * Member self-service for the corporate credit-pool booking engine. Staff
+ * actions live in corporate-front-desk.ts instead — same audience split as
+ * bookings.ts/front-desk.ts (Module 6).
+ *
+ * Deliberately NOT merged with the personal bookings.ts, despite the
+ * near-identical shape. Four verified behavioural divergences: this
+ * engine's cancellation window is 24h vs 12h, there is no "unlimited"
+ * credits concept, promotion here refuses to overdraw the pool (personal
+ * promotion has no such check), and check-ins here are written with a null
+ * bookingId. See documents/ARCHITECTURE.md (§6) and the "KEY DIVERGENCE" test in
+ * tests/corporate.test.ts.
+ *
+ * No screen in the app calls any procedure in this file (BUG-21) — it's
+ * still split by audience for consistency with bookings.ts, and because it
+ * is cheaper to do now, with full test coverage, than whenever the
+ * corporate UI eventually gets built.
+ */
 async function getCompanyForMember(
   db: typeof import("@/db").db,
   userId: number,
@@ -31,7 +42,7 @@ async function getCompanyForMember(
     .get();
 }
 
-export const corporateBookingsRouter = router({
+export const memberCorporateBookingProcedures = {
   mine: protectedProcedure
     .input(z.object({ includePast: z.boolean().default(false) }).default({}))
     .query(async ({ ctx, input }) => {
@@ -238,6 +249,9 @@ export const corporateBookingsRouter = router({
             .where(eq(companies.id, next.companyId))
             .get();
 
+          // KEY DIVERGENCE from bookings.ts: refuses to overdraw the pool,
+          // rather than deducting-and-clamping. If the pool can't afford it,
+          // the member is still promoted, just free. See documents/ARCHITECTURE.md §6.
           if (company && company.creditPoolBalance >= row.cls.creditCost) {
             await ctx.db
               .update(companies)
@@ -254,63 +268,4 @@ export const corporateBookingsRouter = router({
 
       return { ok: true, refunded: refundable };
     }),
-
-  markAttended: staffProcedure
-    .input(
-      z.object({
-        bookingId: z.number(),
-        source: z.enum(["front_desk", "kiosk", "app"]).default("front_desk"),
-      }),
-    )
-    .mutation(async ({ ctx, input }) => {
-      const booking = await ctx.db
-        .select()
-        .from(corporateBookings)
-        .where(eq(corporateBookings.id, input.bookingId))
-        .get();
-
-      if (!booking) {
-        throw new TRPCError({ code: "NOT_FOUND", message: "Booking not found." });
-      }
-      if (booking.status !== "booked") {
-        throw new TRPCError({
-          code: "BAD_REQUEST",
-          message: "Only confirmed bookings can be checked in.",
-        });
-      }
-
-      await ctx.db
-        .update(corporateBookings)
-        .set({ status: "attended" })
-        .where(eq(corporateBookings.id, booking.id));
-
-      await ctx.db.insert(checkins).values({
-        userId: booking.userId,
-        bookingId: null,
-      });
-
-      return { ok: true };
-    }),
-
-  rosterFor: staffProcedure
-    .input(z.object({ classId: z.number() }))
-    .query(async ({ ctx, input }) => {
-      const bookingRows = await ctx.db
-        .select({
-          bookingId: corporateBookings.id,
-          status: corporateBookings.status,
-          memberId: users.id,
-          memberName: users.name,
-          memberEmail: users.email,
-          bookedAt: corporateBookings.bookedAt,
-          companyName: companies.name,
-        })
-        .from(corporateBookings)
-        .innerJoin(users, eq(corporateBookings.userId, users.id))
-        .innerJoin(companies, eq(corporateBookings.companyId, companies.id))
-        .where(eq(corporateBookings.classId, input.classId))
-        .orderBy(asc(corporateBookings.bookedAt));
-
-      return bookingRows;
-    }),
-});
+};
