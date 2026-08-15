@@ -4,15 +4,13 @@ Class booking and membership management for a single gym site. Members book clas
 
 ## What changed in this refactor
 
-This codebase went through a behaviour-preserving refactor — same inputs, same outputs, same errors, same edge cases, verified by a 383-test characterization suite before, during, and after. The full account is in `documents/`, five files, one job each:
+This codebase went through a behaviour-preserving refactor — same inputs, same outputs, same errors, same edge cases, verified by a 383-test characterization suite before, during, and after. The full account is in `documents/`, three files:
 
 | Document | What's in it |
 | --- | --- |
-| `documents/BEHAVIOUR.md` | The full specification of what the app does today — every procedure's access level, inputs, outputs, and error messages. The contract the refactor was not allowed to break. |
+| `documents/REFACTOR.md` | What was actually done, 8 modules, module by module, with reasoning — plus what was considered and deliberately *not* done, and why the folder structure looks the way it does (including alternatives rejected and the schema-untouched decision). Start here. |
 | `documents/BUGS.md` | 43 verified defects, each reproduced before being written up and pinned by a test that fails if it's ever accidentally fixed. Documented, not fixed — see `CLAUDE.md`. |
-| `documents/ARCHITECTURE.md` | Why the code is laid out the way it is now, including the alternative structures that were considered and rejected, and why. |
-| `documents/REFACTOR.md` | What was actually done, module by module, with reasoning — plus everything that was considered and deliberately *not* done. |
-| `documents/REFACTOR_PLAN.md` | The plan as it was scoped before any code moved, and a section on where execution ended up diverging from it. |
+| `documents/BEHAVIOUR.md` | The underlying reference the other two cite: every procedure's access level, inputs, outputs, and error messages. Long, and meant for lookup rather than a start-to-finish read. |
 
 `CLAUDE.md` at the repo root is the working agreement the refactor was executed under.
 
