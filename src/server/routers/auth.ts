@@ -5,12 +5,8 @@ import { randomBytes } from "node:crypto";
 import { cookies } from "next/headers";
 import { users, sessions } from "@/db/schema";
 import { verifyPassword, hashPassword } from "@/lib/password";
-import {
-  router,
-  publicProcedure,
-  protectedProcedure,
-  SESSION_COOKIE,
-} from "../trpc";
+import { router, publicProcedure, protectedProcedure } from "../trpc/procedures";
+import { SESSION_COOKIE } from "../trpc/context";
 
 const SESSION_DAYS = 30;
 
