@@ -1,5 +1,9 @@
 FlexFit Studio — current behaviour
 
+This file is long (65 procedures, documented one by one) and is kept as our own working
+reference, not meant to be read start to finish. BUGS.md and REFACTOR.md are the two documents
+that carry the actual findings and decisions; this is the underlying spec they cite.
+
 A specification of what the application does today, written before any refactoring.
 
 Nobody supplied a feature list; this was reconstructed by reading all 40 source files, running
