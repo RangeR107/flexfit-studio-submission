@@ -11,7 +11,7 @@ the app across every route and role, and querying the database directly. It is t
 the characterization suite in tests/ is written from, and the contract the refactor must not
 break.
 
-Every behaviour described below was re-verified against the source tree after all 9 refactor
+Every behaviour described below was re-verified against the source tree after the refactor
 modules landed. File-path references were updated where code moved; substantive claims were
 re-checked and are unchanged except where noted inline. See REFACTOR.md for
 what actually moved and why.

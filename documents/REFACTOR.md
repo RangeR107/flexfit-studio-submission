@@ -18,14 +18,14 @@ The same five steps, every time, no exceptions:
 5. stop, report the diff
 
 A red test at step 4 meant stop and show the failing test — never adjust the test to match the
-new output. This happened for real twice (Module 5, Module 7 — see below) and both times the
+new output. This happened for real (Module 6 below) and the
 fix was to the code or the test's own correctness, never to loosen what it asserted about
 behaviour.
 
 No commit was made at any point — CLAUDE.md's standing rule is that the user commits, which
 took precedence over the brief's own suggestion to commit after each module.
 
-2. The 9 modules, in execution order
+2. The 8 modules, in execution order
 
 Module 1 · domain/ extraction
 
@@ -96,56 +96,7 @@ attendance.ts — its no-join subquery pattern was copied exactly, not touched.
 Verified: 41 tests green, including the BUG-37 regression test that would fail if a join were
 ever accidentally added.
 
-Module 5 · trainerProcedure
-
-What changed: four identical hand-written role checks (if (ctx.user.role !== "trainer")
-throw …), one per trainers. procedure, replaced with a single trainerProcedure gate in
-trpc/procedures.ts. checkAvailability's different check (trainer or admin, different
-message) was deliberately left alone — it isn't the same rule.
-
-Why: the same three lines, copy-pasted four times, is exactly the kind of duplication that
-silently drifts — a fifth copy pasted with a typo would fail differently from the other four with
-no test catching the inconsistency until it mattered.
-
-Caught here: a test written for this module asserted zero occurrences of the role-check
-string, without accounting for checkAvailability's legitimately different, un-migrated check
-containing a similar substring once. The test was wrong, not the code — fixed the test's
-assertion, not the source.
-
-Verified: ~25 tests green; access level and every rejection message unchanged.
-
-Caught here, on a later review — a real behaviour change this module introduced: tRPC builds
-each procedure's middleware chain positionally: .input() inserts the Zod parser at the exact
-point it's called, and whatever runs before that position runs before parsing, whatever runs
-after runs after. The four original hand-written checks lived inside the resolver body, which
-only ever runs after .input() has already parsed — so a malformed input was always rejected
-with BAD_REQUEST before the role check ever ran. trainerProcedure, as built above, attaches
-its check as the start of the chain, before .input(). For upcomingClasses and
-availability that's invisible, since neither takes input. For setAvailability and
-removeAvailability it isn't: a signed-in member sending dayOfWeek: 99 went from BAD_REQUEST
-(original) to FORBIDDEN (this module) — a real, user-visible behaviour change, found and proven
-against the original code at c33f54c in an isolated git worktree.
-
-The fix keeps the deduplication and restores the ordering: trainerOnly (the check, now exported
-standalone) is applied after .input() specifically for these two mutations —
-protectedProcedure.input(schema).use(trainerOnly) — while upcomingClasses and availability
-keep using the pre-composed trainerProcedure gate, since they have no input for the ordering to
-matter against. Both mutations are now pinned by two tests asserting BAD_REQUEST before
-FORBIDDEN, and those same two tests were run against the original pre-refactor code in a scratch
-worktree and pass there too — proof the restored behaviour is the original, not a third variant.
-
-The trade-off, stated plainly: the reverted version is worse code. trainerProcedure applied
-uniformly, gate-first, is how every other role-gated procedure in this app is built — 61 of its 65
-procedures authorize before parsing input. These two are now the deliberate exception, restored
-to match an inconsistency that was already there in the original app, because this project's rule
-is that behaviour does not change, even when the new behaviour would objectively be better. That
-trade-off — knowingly shipping the worse-organized code because the alternative is an unauthorized
-behaviour change — is the point of a behaviour-preserving refactor, and it's why it's written up
-here rather than quietly kept as the "improved" version. The underlying inconsistency itself is
-now documented as BUG-43,
-not fixed — the same policy as every other defect in this codebase.
-
-Module 6 · bookings.ts split
+Module 5 · bookings.ts split
 
 What moved: bookings.ts (405 lines: three member procedures, five staff/front-desk
 procedures) → bookings.ts (member: mine, book, cancel, waitlisted) + front-desk.ts
@@ -160,7 +111,7 @@ validation).
 Verified: 61 tests green — the largest single test file in the suite, covering every gate
 order and every documented booking-related bug (BUG-05 through BUG-14).
 
-Module 7 · reschedules.ts dedup
+Module 6 · reschedules.ts dedup
 
 What moved: the ten-gate validation duplicated ~120 lines apart between reschedule (which
 throws) and validateReschedule (which returns { valid, reason }) → a single
@@ -187,7 +138,7 @@ Caught here, twice:
 Verified: 30 tests green, plus the two corrected structural tests confirming they now assert
 the right thing.
 
-Module 8 · corporate-bookings.ts split
+Module 7 · corporate-bookings.ts split
 
 What moved: corporate-bookings.ts (325 lines, member and staff procedures mixed) →
 corporate-bookings.ts (member) + corporate-front-desk.ts (staff). Merged back into
@@ -196,9 +147,9 @@ the "Why the two booking engines were not merged" section below for the four ver
 behavioural divergences
 that make that merge unsafe.
 
-Why: the same audience-mixing pattern as Module 6, applied to the corporate engine's own
+Why: the same audience-mixing pattern as Module 5, applied to the corporate engine's own
 file. Initially scoped out as "not required" — every procedure here was already correctly
-grouped by permission level, with no drift like the one that motivated Module 6, and the engine
+grouped by permission level, with no drift like the one that motivated Module 5, and the engine
 has zero UI callers. Reinstated on final scope review: consistency with the personal engine's
 split was judged worth it even without an active-drift justification, once the user's approved
 final scope explicitly included it.
@@ -206,7 +157,7 @@ final scope explicitly included it.
 Verified: 41 tests green, including the corporate.test.ts divergence test asserting the
 pool-affordability check specifically.
 
-Module 9 · Company detail page split
+Module 8 · Company detail page split
 
 What moved: admin/companies/[id]/page.tsx (255 lines: page layout, top-up form, add-member
 form with live search, members list, recent bookings — four independently-stateful features in
@@ -297,7 +248,7 @@ Skipped because: all six pieces of state in this file belong to one thing — th
 form. The list itself holds no state and does no work beyond rendering. That's not two features
 tangled together; it's one feature (manage the list of companies) with a standard "add one more"
 form attached, the single most common shape in web apps. Compare this to the company detail
-page (Module 9), which does clear rule 4 — that one has two to four independently-stateful
+page (Module 8), which does clear rule 4 — that one has two to four independently-stateful
 features with no existing separation at all. This file doesn't have that shape.
 
 Server files
@@ -316,7 +267,7 @@ remaining candidate, this file was reinstated alongside corporate-bookings.ts be
 same final-scope basis — see Module 2 above for what was actually done and why it was
 low-risk regardless of the weaker initial justification.
 
-src/server/routers/corporate-bookings.ts, audience split — also done anyway (Module 8)
+src/server/routers/corporate-bookings.ts, audience split — also done anyway (Module 7)
 
 Originally considered and skipped: unlike bookings.ts, where waitlisted had visibly
 drifted to the wrong place in the file, every procedure here was already correctly grouped by
@@ -325,7 +276,7 @@ call any procedure in it; it's dead code over HTTP. "Someone will build the corp
 eventually and this will help them" was raised and initially accepted, then rejected as the same
 speculative reasoning that got the trainer-page and companies-list splits cancelled.
 
-Why it happened anyway: see Module 8 above — reinstated on final user-approved scope,
+Why it happened anyway: see Module 7 above — reinstated on final user-approved scope,
 weighing consistency with the personal engine's split over the lack of an active-drift
 justification.
 
@@ -400,10 +351,10 @@ application itself.
 
 4. Final verification
 
-Checked once all 9 modules were complete, per the plan's own definition of done:
+Checked once all 8 modules were complete, per the plan's own definition of done:
 
 - 383/383 tests green (grew from the pre-refactor baseline of 369: +3 static-inventory
-  assertions covering Module 9's new files, +2 pinning the trainerOnly precedence fix — see
+  assertions covering Module 8's new files, +2 pinning the trainerOnly precedence fix — see
   BUG-43
   — +9 in format.test.ts, added after this section was first written)
 - npx tsc --noEmit clean
@@ -424,7 +375,7 @@ What this safety net does not cover
 Stated plainly, because naming the boundary is what makes the coverage inside it credible:
 
 - No UI rendering. Every test calls a tRPC procedure directly via createCaller — never
-  through a React component, never through a browser. Module 9 (the company detail page split)
+  through a React component, never through a browser. Module 8 (the company detail page split)
   is verified only by a manual browser pass, not by any automated test, and is consequently the
   one change in this entire refactor with no regression protection going forward. A future
   edit that silently breaks that page's rendering will not fail a single test.

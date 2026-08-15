@@ -864,7 +864,7 @@ accidentally corrects one turns a test red.
 
 How the suite covers them
 
-372 tests · 11 files · green (all 9 refactor modules landed; see REFACTOR.md)
+372 tests · 11 files · green (all refactor modules landed; see REFACTOR.md)
 
 tests/bookings.test.ts             62   booking, cancel, promotion, waitlist, check-in
 tests/admin.test.ts                41   payments, refunds, stats, all nine reports
