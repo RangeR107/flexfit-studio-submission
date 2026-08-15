@@ -103,56 +103,7 @@ unrelated queries. `classUtilisation` (BUG-37, the broken "no join" query) moved
 **Verified:** 41 tests green, including the BUG-37 regression test that would fail if a join were
 ever accidentally added.
 
-## Module 5 · `trainerProcedure`
-
-**What changed:** four identical hand-written role checks (`if (ctx.user.role !== "trainer")
-throw …`), one per `trainers.*` procedure, replaced with a single `trainerProcedure` gate in
-`trpc/procedures.ts`. `checkAvailability`'s different check (`trainer` **or** `admin`, different
-message) was deliberately left alone — it isn't the same rule.
-
-**Why:** the same three lines, copy-pasted four times, is exactly the kind of duplication that
-silently drifts — a fifth copy pasted with a typo would fail differently from the other four with
-no test catching the inconsistency until it mattered.
-
-**Caught here:** a test written for this module asserted zero occurrences of the role-check
-string, without accounting for `checkAvailability`'s legitimately different, un-migrated check
-containing a similar substring once. The test was wrong, not the code — fixed the test's
-assertion, not the source.
-
-**Verified:** ~25 tests green; access level and every rejection message unchanged.
-
-**Caught here, on a later review — a real behaviour change this module introduced:** tRPC builds
-each procedure's middleware chain positionally: `.input()` inserts the Zod parser at the exact
-point it's called, and whatever runs before that position runs before parsing, whatever runs
-after runs after. The four original hand-written checks lived *inside the resolver body*, which
-only ever runs after `.input()` has already parsed — so a malformed input was always rejected
-with `BAD_REQUEST` before the role check ever ran. `trainerProcedure`, as built above, attaches
-its check as the *start* of the chain, before `.input()`. For `upcomingClasses` and
-`availability` that's invisible, since neither takes input. For `setAvailability` and
-`removeAvailability` it isn't: a signed-in member sending `dayOfWeek: 99` went from `BAD_REQUEST`
-(original) to `FORBIDDEN` (this module) — a real, user-visible behaviour change, found and proven
-against the original code at `c33f54c` in an isolated git worktree.
-
-The fix keeps the deduplication and restores the ordering: `trainerOnly` (the check, now exported
-standalone) is applied *after* `.input()` specifically for these two mutations —
-`protectedProcedure.input(schema).use(trainerOnly)` — while `upcomingClasses` and `availability`
-keep using the pre-composed `trainerProcedure` gate, since they have no input for the ordering to
-matter against. Both mutations are now pinned by two tests asserting `BAD_REQUEST` before
-`FORBIDDEN`, and those same two tests were run against the original pre-refactor code in a scratch
-worktree and pass there too — proof the restored behaviour is the original, not a third variant.
-
-**The trade-off, stated plainly:** the reverted version is worse code. `trainerProcedure` applied
-uniformly, gate-first, is how every other role-gated procedure in this app is built — 61 of its 65
-procedures authorize before parsing input. These two are now the deliberate exception, restored
-to match an inconsistency that was already there in the original app, because this project's rule
-is that behaviour does not change, even when the new behaviour would objectively be better. That
-trade-off — knowingly shipping the worse-organized code because the alternative is an unauthorized
-behaviour change — is the point of a behaviour-preserving refactor, and it's why it's written up
-here rather than quietly kept as the "improved" version. The underlying inconsistency itself is
-now documented as [BUG-43](./BUGS.md#bug-43--the-trainer-procedures-check-permission-after-parsing-input-unlike-the-rest-of-the-app),
-not fixed — the same policy as every other defect in this codebase.
-
-## Module 6 · `bookings.ts` split
+## Module 5 · `bookings.ts` split
 
 **What moved:** `bookings.ts` (405 lines: three member procedures, five staff/front-desk
 procedures) → `bookings.ts` (member: `mine`, `book`, `cancel`, `waitlisted`) + `front-desk.ts`
@@ -167,7 +118,7 @@ validation).
 **Verified:** 61 tests green — the largest single test file in the suite, covering every gate
 order and every documented booking-related bug (BUG-05 through BUG-14).
 
-## Module 7 · `reschedules.ts` dedup
+## Module 6 · `reschedules.ts` dedup
 
 **What moved:** the ten-gate validation duplicated ~120 lines apart between `reschedule` (which
 throws) and `validateReschedule` (which returns `{ valid, reason }`) → a single
@@ -194,7 +145,7 @@ cost — both call sites keep exactly their existing output shape.
 **Verified:** 30 tests green, plus the two corrected structural tests confirming they now assert
 the right thing.
 
-## Module 8 · `corporate-bookings.ts` split
+## Module 7 · `corporate-bookings.ts` split
 
 **What moved:** `corporate-bookings.ts` (325 lines, member and staff procedures mixed) →
 `corporate-bookings.ts` (member) + `corporate-front-desk.ts` (staff). Merged back into
@@ -212,7 +163,7 @@ final scope explicitly included it.
 **Verified:** 41 tests green, including the `corporate.test.ts` divergence test asserting the
 pool-affordability check specifically.
 
-## Module 9 · Company detail page split
+## Module 8 · Company detail page split
 
 **What moved:** `admin/companies/[id]/page.tsx` (255 lines: page layout, top-up form, add-member
 form with live search, members list, recent bookings — four independently-stateful features in
