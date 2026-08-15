@@ -1,6 +1,7 @@
-import { router } from "../trpc";
+import { router } from "../trpc/procedures";
 import { authRouter } from "./auth";
-import { membersRouter } from "./members";
+import { memberProcedures } from "./members";
+import { staffDirectoryProcedures } from "./staff-directory";
 import { plansRouter } from "./plans";
 import { classesRouter } from "./classes";
 import { bookingsRouter } from "./bookings";
@@ -14,7 +15,11 @@ import { reschedulesRouter } from "./reschedules";
 
 export const appRouter = router({
   auth: authRouter,
-  members: membersRouter,
+  // members.ts (self-service) and staff-directory.ts (staff administering
+  // other people's accounts) are two files merged into one public namespace —
+  // the tRPC contract is unchanged even though the code moved. See
+  // documents/ARCHITECTURE.md (§6).
+  members: router({ ...memberProcedures, ...staffDirectoryProcedures }),
   plans: plansRouter,
   classes: classesRouter,
   bookings: bookingsRouter,
